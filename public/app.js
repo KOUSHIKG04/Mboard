@@ -4,7 +4,6 @@ const $app = document.getElementById('app');
 const state = {
   results: null,
   connected: false,
-  filter: localStorage.getItem('mb.filter') || 'all',
   query: '',
   favs: new Set(JSON.parse(localStorage.getItem('mb.favs') || '[]')),
   charts: new Map(), // slug -> chart
@@ -136,14 +135,6 @@ function resultHtml(r) {
 
 // ---------- home ----------
 
-const FILTERS = [
-  ['all', 'All'],
-  ['favs', 'Starred'],
-  ['live', 'Live'],
-  ['declared', 'Declared'],
-  ['upcoming', 'Upcoming'],
-];
-
 /**
  * A market's next open draw: later today if it hasn't opened yet, otherwise
  * tomorrow at its listed open time. Live markets are mid-session: null.
@@ -164,9 +155,8 @@ function renderHome() {
     const s = marketState(m);
     return { m, s, next: nextOpen(m, s, now) };
   });
-  const counts = { all: enriched.length, favs: 0, live: 0, declared: 0, upcoming: 0 };
+  const counts = { all: enriched.length, live: 0, declared: 0, upcoming: 0 };
   for (const { m, s, next } of enriched) {
-    if (state.favs.has(m.slug)) counts.favs++;
     if (s.kind === 'live') counts.live++;
     if (s.kind === 'declared') counts.declared++;
     if (next) counts.upcoming++;
@@ -192,17 +182,12 @@ function renderHome() {
         <div class="hero" id="hero"></div>
         <div id="liveupd"></div>
         <div class="toolbar">
-          <div class="seg-nav" id="seg-nav">
-            <button class="seg-arrow seg-arrow-l" type="button" data-seg="-1" aria-label="Show earlier filters" tabindex="-1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-            <div class="seg" id="filters" role="group" aria-label="Filter markets"></div>
-            <button class="seg-arrow seg-arrow-r" type="button" data-seg="1" aria-label="Show more filters" tabindex="-1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-          </div>
+          <h2 class="live-h" id="live-h"></h2>
           <label class="search">${icons.search}<input id="q" type="search" placeholder="Search markets…" autocomplete="off"></label>
         </div>
         <div class="grid" id="grid"></div>
         <section class="digits" id="digits" aria-labelledby="digits-h"></section>
       </section>`;
-    setupSegNav();
     const q = document.getElementById('q');
     q.value = state.query;
     q.addEventListener('input', () => {
@@ -247,62 +232,22 @@ function renderHome() {
         .join('')}</div>`
     : '';
 
-  document.getElementById('filters').innerHTML = FILTERS.map(
-    ([k, label]) => `<button data-f="${k}" class="${state.filter === k ? 'on' : ''}">${label}<span class="c">${counts[k]}</span></button>`,
-  ).join('');
-  updateSegNav();
+  document.getElementById('live-h').innerHTML = `<i></i>Live markets <span class="c">${counts.live}</span>`;
 
+  // only markets that are live right now: starred first, then the admin-defined order
   const q = state.query.trim().toLowerCase();
-  const shown = enriched.filter(({ m, s, next }) => {
-    if (q && !m.name.toLowerCase().includes(q)) return false;
-    switch (state.filter) {
-      case 'favs': return state.favs.has(m.slug);
-      case 'live': return s.kind === 'live';
-      case 'declared': return s.kind === 'declared';
-      case 'upcoming': return Boolean(next);
-      default: return true;
-    }
-  });
-  // starred first, then the admin-defined order (defaults to the source's order);
-  // the Upcoming view is ordered by how soon each market opens
-  const upcomingView = state.filter === 'upcoming';
-  shown.sort(
-    (a, b) =>
-      (state.favs.has(b.m.slug) - state.favs.has(a.m.slug)) ||
-      (upcomingView ? a.next.mins - b.next.mins : (a.m.position ?? 0) - (b.m.position ?? 0)),
-  );
+  const shown = enriched
+    .filter(({ m, s }) => s.kind === 'live' && (!q || m.name.toLowerCase().includes(q)))
+    .sort((a, b) => (state.favs.has(b.m.slug) - state.favs.has(a.m.slug)) || (a.m.position ?? 0) - (b.m.position ?? 0));
 
+  const soonest = upNext.find((u) => u.label.startsWith('Open'));
   document.getElementById('grid').innerHTML = shown.length
-    ? shown.map(({ m, s, next }) => (upcomingView ? upcomingCardHtml(m, s, next) : cardHtml(m, s))).join('')
-    : `<div class="empty-state">${state.filter === 'favs' ? 'Star a market to pin it here.' : 'No markets match.'}</div>`;
+    ? shown.map(({ m, s }) => cardHtml(m, s)).join('')
+    : `<div class="empty-state">${
+        q ? 'No live market matches your search.'
+          : `No market is live right now.${soonest ? ` Next: <a href="#/m/${soonest.m.slug}">${esc(soonest.m.name)}</a>, ${soonest.label.toLowerCase()}.` : ''}`
+      }</div>`;
   renderDigits();
-}
-
-/** Card for the Upcoming view: the market's next session, not today's result. */
-function upcomingCardHtml(m, s, next) {
-  const when = next.due
-    ? `Open due (${fmt12(m.openTime)})`
-    : `${next.tomorrow ? 'Tomorrow' : 'Today'} ${fmt12(m.openTime)} · <span class="cd">${fmtDur(next.mins)}</span>`;
-  const last = s.today?.raw
-    ? `<span class="prev" title="Today's result">Today ${esc(s.today.raw)}</span>`
-    : m.previous
-      ? `<span class="prev" title="Last result">Last ${esc(m.previous.raw)}</span>`
-      : '';
-  return `
-    <a class="card${m.featured ? ' featured' : ''}" href="#/m/${m.slug}" data-slug="${m.slug}">
-      <div class="card-head">
-        <div>
-          <div class="card-name">${esc(m.name)}</div>
-          <div class="card-time">${fmt12(m.openTime)} – ${fmt12(m.closeTime)}</div>
-        </div>
-        <div style="display:flex;gap:6px;align-items:center">
-          ${next.due ? BADGE.awaiting : BADGE.upcoming}
-          <button class="star${state.favs.has(m.slug) ? ' on' : ''}" data-star="${m.slug}" aria-label="Star ${esc(m.name)}">${icons.star(state.favs.has(m.slug))}</button>
-        </div>
-      </div>
-      ${resultHtml(null)}
-      <div class="card-foot"><span>${when}</span>${last}</div>
-    </a>`;
 }
 
 function cardHtml(m, s) {
@@ -441,40 +386,6 @@ async function renderChart(slug, kind) {
   const keep = body.querySelector('.table-wrap')?.scrollLeft ?? null; // "show more" and the year filter keep your place
   body.innerHTML = tools + table + HSCROLL + (filtered.length > limit ? `<button class="more" id="more">Show ${Math.min(52, filtered.length - limit)} more weeks</button>` : '');
   setupHScroll(body.querySelector('.table-wrap'), keep);
-}
-
-// ---------- filter bar: arrows + edge fades when the tabs overflow (phones) ----------
-
-function updateSegNav() {
-  const nav = document.getElementById('seg-nav');
-  const seg = document.getElementById('filters');
-  if (!nav || !seg) return;
-  const max = seg.scrollWidth - seg.clientWidth;
-  nav.classList.toggle('can-left', seg.scrollLeft > 2);
-  nav.classList.toggle('can-right', seg.scrollLeft < max - 2);
-}
-
-function revealActiveFilter(smooth = true) {
-  const seg = document.getElementById('filters');
-  const on = seg?.querySelector('button.on');
-  if (!on || seg.scrollWidth <= seg.clientWidth) return;
-  // centre the selected tab without moving the page vertically
-  const left = on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2;
-  seg.scrollTo({ left: Math.max(0, left), behavior: smooth ? 'smooth' : 'auto' });
-}
-
-function setupSegNav() {
-  const nav = document.getElementById('seg-nav');
-  const seg = document.getElementById('filters');
-  seg.addEventListener('scroll', updateSegNav, { passive: true });
-  new ResizeObserver(updateSegNav).observe(seg);
-  nav.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-seg]');
-    if (!b) return;
-    e.stopPropagation();
-    seg.scrollBy({ left: Number(b.dataset.seg) * seg.clientWidth * 0.6, behavior: 'smooth' });
-  });
-  requestAnimationFrame(() => { revealActiveFilter(false); updateSegNav(); });
 }
 
 // ---------- sideways scrolling for the wide charts ----------
@@ -663,14 +574,6 @@ document.addEventListener('click', (e) => {
     state.favs.has(slug) ? state.favs.delete(slug) : state.favs.add(slug);
     localStorage.setItem('mb.favs', JSON.stringify([...state.favs]));
     route();
-    return;
-  }
-  const f = e.target.closest('[data-f]');
-  if (f) {
-    state.filter = f.dataset.f;
-    localStorage.setItem('mb.filter', state.filter);
-    renderHome();
-    revealActiveFilter();
     return;
   }
   const tab = e.target.closest('[data-tab]');
@@ -934,7 +837,7 @@ function renderGuide() {
       </table>
 
       <h2>Reading the board</h2>
-      <p><b>Upcoming</b>: the market's next open, later today or tomorrow (the Upcoming tab lists every market in the order they next open) · <b>Live</b>: open declared and waiting for the close, or just updated at the source ·
+      <p><b>Upcoming</b>: the market's next open, later today or tomorrow · <b>Live</b>: open declared and waiting for the close, or just updated at the source ·
         <b>Declared</b>: full result out · <b>No result</b>: nothing published today (often a holiday).
         Times are the source's listed windows; it often publishes earlier or later than them.</p>
 
