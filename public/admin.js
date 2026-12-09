@@ -3,7 +3,7 @@
 
 const $root = document.getElementById('admin');
 const $top = document.getElementById('top-actions');
-const S = { data: null, tab: localStorage.getItem('mb.adminTab') || 'markets', busy: new Set(), dirty: false };
+const S = { data: null, tab: localStorage.getItem('mb.adminTab') || 'markets', busy: new Set(), dirty: false, showAll: localStorage.getItem('mb.adminShowAll') === '1' };
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -142,24 +142,50 @@ function renderTab(force = false) {
 
 // ---------- markets ----------
 
+const minsOf = (hhmm) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm ?? '');
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+function istNow() {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  return Number(p.find((x) => x.type === 'hour').value) * 60 + Number(p.find((x) => x.type === 'minute').value);
+}
+
+/** Same rule as the public board: today's result, with the open declared or just updated at the source. */
+function isLive(m) {
+  const o = minsOf(m.openTime);
+  const carried = m.hasChart ? m.carried : o != null && istNow() < o && m.status !== 'pending';
+  if (carried || m.status === 'pending') return false;
+  return m.status === 'open' || Boolean(m.sourceLive);
+}
+
 function renderMarkets(el) {
-  const ms = S.data.markets;
-  const hiddenCount = ms.filter((m) => m.hidden).length;
+  const all = S.data.markets;
+  const hiddenCount = all.filter((m) => m.hidden).length;
+  const liveCount = all.filter(isLive).length;
+  const ms = S.showAll ? all : all.filter(isLive);
   el.innerHTML = `
     <div class="section">
       <div class="panel-tools">
-        <span>${ms.length} markets · ${hiddenCount} hidden · drag order with the arrows. Changes go live immediately.</span>
-        <button class="btn small" id="reset-order" ${S.data.settings.markets.order.length ? '' : 'disabled'}>Reset to source order</button>
+        <span class="live-title"><i></i>${S.showAll ? 'All markets' : 'Live markets'} <b class="live-count">${S.showAll ? all.length : liveCount}</b></span>
+        <span class="muted">${
+          S.showAll ? `${liveCount} live · ${hiddenCount} hidden · reorder with the arrows.` : 'Only markets live right now. Turn on “Show all markets” to manage the rest.'
+        } Changes go live immediately.</span>
+        <span class="tools-right">
+          <label class="switch-row"><span class="switch"><input type="checkbox" id="show-all" ${S.showAll ? 'checked' : ''}><span></span></span>Show all markets</label>
+          ${S.showAll ? `<button class="btn small" id="reset-order" ${S.data.settings.markets.order.length ? '' : 'disabled'}>Reset to source order</button>` : ''}
+        </span>
       </div>
-      <div class="table-wrap"><table class="admin">
-        <thead><tr><th style="width:44px">Order</th><th>Market</th><th class="hide-sm">Today (from source)</th><th>Visible</th><th>Featured</th><th class="hide-sm">History</th></tr></thead>
+      ${ms.length ? '' : '<div class="notice info">No market is live right now.</div>'}
+      <div class="table-wrap" ${ms.length ? '' : 'hidden'}><table class="admin">
+        <thead><tr>${S.showAll ? '<th style="width:44px">Order</th>' : ''}<th>Market</th><th class="hide-sm">Today (from source)</th><th>Visible</th><th>Featured</th><th class="hide-sm">History</th></tr></thead>
         <tbody>${ms
           .map(
             (m, i) => `<tr class="${m.hidden ? 'is-hidden' : ''}">
-          <td><span class="order-btns">
+          ${S.showAll ? `<td><span class="order-btns">
             <button data-move="${m.slug}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move up">▲</button>
-            <button data-move="${m.slug}" data-dir="1" ${i === ms.length - 1 ? 'disabled' : ''} aria-label="Move down">▼</button></span></td>
-          <td><b>${esc(m.name)}</b><div class="muted">${fmt12(m.openTime)} – ${fmt12(m.closeTime)}</div></td>
+            <button data-move="${m.slug}" data-dir="1" ${i === ms.length - 1 ? 'disabled' : ''} aria-label="Move down">▼</button></span></td>` : ''}
+          <td><b>${esc(m.name)}</b>${isLive(m) ? ' <span class="live-tag"><i></i>LIVE</span>' : ''}<div class="muted">${fmt12(m.openTime)} – ${fmt12(m.closeTime)}</div></td>
           <td class="hide-sm"><span class="mono">${esc(m.result || '—')}</span>
             <div class="muted">${m.carried ? 'previous day, not opened yet' : esc(m.status)}</div></td>
           <td><label class="switch"><input type="checkbox" data-visible="${m.slug}" ${m.hidden ? '' : 'checked'}><span></span></label></td>
@@ -406,7 +432,11 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('change', async (e) => {
   const t = e.target;
-  if (t.dataset.visible) {
+  if (t.id === 'show-all') {
+    S.showAll = t.checked;
+    localStorage.setItem('mb.adminShowAll', t.checked ? '1' : '0');
+    renderTab(true);
+  } else if (t.dataset.visible) {
     const hidden = new Set(S.data.settings.markets.hidden);
     t.checked ? hidden.delete(t.dataset.visible) : hidden.add(t.dataset.visible);
     await saveSettings({ markets: { hidden: [...hidden] } }, t.checked ? 'Market shown' : 'Market hidden');

@@ -68,3 +68,12 @@ table.admin .muted { color: var(--muted); font-size: 12px; }
   .two-col { grid-template-columns: 1fr; }
   table.admin .hide-sm { display: none; }
 }
+
+/* ---------- markets tab: live-first view ---------- */
+.live-title { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.live-title i, .live-tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--live); display: inline-block; }
+.live-title i { box-shadow: 0 0 0 4px rgba(22,196,127,.18); }
+.live-count { padding: 2px 9px; border-radius: 999px; background: var(--text); color: var(--live); font-size: 13px; font-family: var(--mono); }
+.live-tag { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; padding: 2px 7px; border-radius: 999px; background: rgba(22,196,127,.12); color: var(--green); font-size: 10.5px; font-weight: 800; letter-spacing: .06em; vertical-align: middle; }
+.tools-right { display: flex; gap: 10px; align-items: center; margin-left: auto; flex-wrap: wrap; }
+.switch-row { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; white-space: nowrap; }

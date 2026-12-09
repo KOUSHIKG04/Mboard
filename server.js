@@ -280,6 +280,8 @@ async function adminState() {
       result: m.result.raw,
       status: m.result.status,
       carried: m.carried,
+      hasChart: m.hasChart,
+      sourceLive: m.sourceLive,
       hidden: m.hidden,
       featured: m.featured,
       sourceFeatured: m.sourceFeatured,
