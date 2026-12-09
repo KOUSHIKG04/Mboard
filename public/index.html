@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Matka Board · Live results & charts</title>
+  <meta name="theme-color" content="#eef5fb">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+    <button class="menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-controls="drawer" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <a class="brand" href="#/">
+      <img src="/favicon.svg" alt="" width="28" height="28">
+      <span id="brand-name">Matka<b>Board</b></span>
+    </a>
+    </div>
+    <div class="topbar-meta">
+      <span class="clock" id="clock" title="India Standard Time">--:--</span>
+    </div>
+  </header>
+
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <nav class="drawer" id="drawer" aria-label="Main menu" aria-hidden="true" inert>
+    <div class="drawer-head">
+      <span class="drawer-title">Menu</span>
+      <button class="drawer-close" id="drawer-close" type="button" aria-label="Close menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <a class="drawer-link" href="#/" data-route="home">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+      Home
+    </a>
+    <a class="drawer-link" href="#/privacy" data-route="privacy">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      Privacy Policy
+    </a>
+    <a class="drawer-link" href="#/contact" data-route="contact">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+      Contact Us
+    </a>
+    <p class="drawer-foot">Results for information only. No betting, no tips.</p>
+  </nav>
+
+  <div class="container" id="announcement"></div>
+  <main id="app" class="container">
+    <div class="loading"><div class="spinner"></div>Loading results…</div>
+  </main>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <a class="fab fab-play" href="#/how-to-play" id="fab-play" title="How Matka works: rules and terms">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+    Matka Play
+  </a>
+  <button class="fab fab-refresh" id="fab-refresh" type="button" title="Check the source for new results">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M20 11a8 8 0 0 0-14.9-3.9M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.9M20 20v-4h-4"/>
+    </svg>
+    <span class="lbl">Refresh<small id="fab-ago">updated just now</small></span>
+  </button>
+
+  <footer class="footer container">
+    <p id="footer-text">Unofficial results mirror for information only. No betting, no tips, no predictions.</p>
+    <p>Rows marked <span class="tag tag-fixed">date fixed</span> had a mislabelled week in the source.</p>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

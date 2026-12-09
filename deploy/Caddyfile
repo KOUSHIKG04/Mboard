@@ -1,0 +1,8 @@
+# Replace with your domain. Caddy gets and renews the HTTPS certificate itself.
+your-domain.example {
+	encode gzip
+	reverse_proxy app:5173 {
+		# keep the live-update stream open
+		flush_interval -1
+	}
+}

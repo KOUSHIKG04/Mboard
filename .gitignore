@@ -1,0 +1,11 @@
+node_modules/
+
+# runtime data: charts, settings, admin password hash, first-run password, audit log
+data/
+
+# local secrets and machine-specific files
+.env
+.env.*
+*.log
+*.tmp
+.claude/settings.local.json

@@ -1,0 +1,20 @@
+# systemd unit for a plain Linux server without Docker or pm2.
+#   sudo cp deploy/matka-board.service /etc/systemd/system/
+#   (edit User / WorkingDirectory below)
+#   sudo systemctl daemon-reload && sudo systemctl enable --now matka-board
+#   journalctl -u matka-board -f      # logs
+[Unit]
+Description=Matka Board results server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=matka
+WorkingDirectory=/opt/matka-board
+ExecStart=/usr/bin/node server.js
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=5173 DATA_DIR=data TRUST_PROXY=1 POLL_SECONDS=60
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

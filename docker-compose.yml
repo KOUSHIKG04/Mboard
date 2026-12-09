@@ -1,0 +1,34 @@
+# Usage on a server with Docker:
+#   1. put your domain in deploy/Caddyfile and point the domain's DNS at the server
+#   2. set ADMIN_PASSWORD below (only used on the very first start)
+#   3. docker compose up -d --build
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      ADMIN_PASSWORD: "change-me-to-a-long-password"   # first start only; change it later in /admin
+      POLL_SECONDS: "60"
+      TZ: Asia/Kolkata
+    volumes:
+      - matka-data:/data
+    expose:
+      - "5173"
+
+  # HTTPS in front of the app, certificates handled automatically
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  matka-data:
+  caddy-data:
+  caddy-config:
