@@ -232,7 +232,7 @@ function renderHome() {
         .join('')}</div>`
     : '';
 
-  document.getElementById('live-h').innerHTML = `<i></i>Live markets <span class="c">${counts.live}</span>`;
+  document.getElementById('live-h').innerHTML = `<span class="chev">❰❰❰</span><i></i><u>LIVE MATKA RESULT</u><span class="c">${counts.live}</span><span class="chev">❱❱❱</span>`;
 
   // only markets that are live right now: starred first, then the admin-defined order
   const q = state.query.trim().toLowerCase();
@@ -242,7 +242,7 @@ function renderHome() {
 
   const soonest = upNext.find((u) => u.label.startsWith('Open'));
   document.getElementById('grid').innerHTML = shown.length
-    ? shown.map(({ m, s }) => cardHtml(m, s)).join('')
+    ? `<div class="rlist">${shown.map(({ m, s }, i) => rowHtml(m, s, i)).join('')}</div>`
     : `<div class="empty-state">${
         q ? 'No live market matches your search.'
           : `No market is live right now.${soonest ? ` Next: <a href="#/m/${soonest.m.slug}">${esc(soonest.m.name)}</a>, ${soonest.label.toLowerCase()}.` : ''}`
@@ -250,24 +250,21 @@ function renderHome() {
   renderDigits();
 }
 
-function cardHtml(m, s) {
-  const prev = s.carried && m.previous ? `<span class="prev" title="Previous result">Prev ${esc(m.previous.raw)}</span>` : '';
+/** One market as a result row: Jodi chart · name, result, time · Panel chart. */
+function rowHtml(m, s, i) {
+  const r = s.today;
+  const num = !r ? '***-**-***' : r.raw;
+  const tone = ['t-green', 't-blue', 't-ink'][i % 3];
   return `
-    <a class="card${m.featured ? ' featured' : ''}${m.sourceLive ? ' source-live' : ''}" href="#/m/${m.slug}" data-slug="${m.slug}">
-      <div class="card-head">
-        <div>
-          <div class="card-name">${esc(m.name)}</div>
-          <div class="card-time">${fmt12(m.openTime)} – ${fmt12(m.closeTime)}</div>
-        </div>
-        <div style="display:flex;gap:6px;align-items:center">
-          ${BADGE[s.kind]}
-          <button class="star${state.favs.has(m.slug) ? ' on' : ''}" data-star="${m.slug}" aria-label="Star ${esc(m.name)}">${icons.star(state.favs.has(m.slug))}</button>
-        </div>
-      </div>
-      ${resultHtml(s.today)}
-      <div class="card-foot"><span>${s.note}</span>${prev}</div>
-      ${s.progress != null ? `<div class="bar"><i style="width:${s.progress.toFixed(1)}%"></i></div>` : ''}
-    </a>`;
+    <div class="rrow${m.featured ? ' featured' : ''}" data-slug="${m.slug}">
+      <a class="rbtn" href="#/m/${m.slug}/jodi" aria-label="${esc(m.name)} jodi chart">Jodi</a>
+      <a class="rmid" href="#/m/${m.slug}/panel" title="${esc(s.note.replace(/<[^>]+>/g, ''))}">
+        <span class="rname ${tone}">${esc(m.name)}</span>
+        <span class="rnum">${esc(num)}</span>
+        <span class="rtime">(${fmt12(m.openTime)} - ${fmt12(m.closeTime)})</span>
+      </a>
+      <a class="rbtn" href="#/m/${m.slug}/panel" aria-label="${esc(m.name)} panel chart">Panel</a>
+    </div>`;
 }
 
 // ---------- detail ----------
@@ -333,7 +330,7 @@ function toWeeks(chart) {
 async function renderChart(slug, kind) {
   const chart = await loadChart(slug);
   const body = document.getElementById('tab-body');
-  if (!body || location.hash !== `#/m/${slug}`) return;
+  if (!body || currentSlug() !== slug) return;
   const { cols, weeks } = toWeeks(chart);
   const today = state.results.day;
   const years = [...new Set(weeks.map((w) => w.start.slice(0, 4)))];
@@ -579,6 +576,7 @@ document.addEventListener('click', (e) => {
   const tab = e.target.closest('[data-tab]');
   if (tab) {
     state.detail.tab = tab.dataset.tab;
+    history.replaceState(null, '', `#/m/${currentSlug()}/${tab.dataset.tab === 'jodi' ? 'jodi' : 'panel'}`);
     route();
     return;
   }
@@ -607,6 +605,8 @@ const currentSlug = () => /^#\/m\/([a-z0-9-]+)/.exec(location.hash)?.[1];
 
 function route() {
   const slug = currentSlug();
+  const sub = /^#\/m\/[a-z0-9-]+\/(jodi|panel)$/.exec(location.hash)?.[1];
+  if (sub) state.detail.tab = sub === 'jodi' ? 'jodi' : 'chart';
   markActiveLink();
   if (PAGES[location.hash]) {
     PAGES[location.hash]();
@@ -885,7 +885,7 @@ function applyLiveUpdate(data) {
     if (data.changes?.some((c) => c.slug === slug)) renderDetail(slug);
   } else if (isHome()) {
     renderHome();
-    for (const c of data.changes ?? []) document.querySelector(`.card[data-slug="${c.slug}"]`)?.classList.add('flash');
+    for (const c of data.changes ?? []) document.querySelector(`.rrow[data-slug="${c.slug}"]`)?.classList.add('flash');
   }
 }
 

@@ -38,7 +38,7 @@ Then open http://localhost:5173. Options: `node server.js --port 8080 --interval
 - **Refresh button** (bottom right). Hover shows when the data was last updated; click to check the source now. Clicks within 15 s of the last check (from anyone) reuse it, so visitors can't flood the source.
 - **Matka Play** (bottom left). Opens a guide to the rules and terms. It does not link to any betting site or app.
 - **Menu** (☰, top left). A slide-in drawer with Home, Privacy Policy (`#/privacy`) and Contact Us (`#/contact`). It closes with Esc, a tap outside, or a link. The contact email, phone and message are set in /admin → Site content.
-- **Live markets:** the home screen lists only markets that are live right now, with a name search. When none are live it says which market opens next. Starred markets are saved in the browser and pinned first.
+- **Live markets:** the home screen lists only markets that are live right now, as rows like the source site: a **Jodi** button, the name, result and times, and a **Panel** button. The two buttons open that chart directly (`#/m/<market>/jodi`, `#/m/<market>/panel`). There is a name search. When none are live it says which market opens next. Starred markets are saved in the browser and pinned first.
 - **Market page.** It has two tabs:
   - **Panel chart:** weekly rows with the full open panna, jodi and close panna for each day. Today is highlighted, red jodis and holidays are marked, there's a year filter, and you can load more weeks.
   - **Jodi chart:** a compact grid of all history.
