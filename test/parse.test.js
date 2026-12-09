@@ -168,3 +168,21 @@ test('Store.mergeResults drops a merged "today" row that turns out to be carried
   assert.equal((await store.loadChart('bhagya-laxmi')).days.at(-1).date, '2026-11-23');
   fs.rmSync(dir, { recursive: true });
 });
+
+test('result cells ignore injected scripts and promo banners', async () => {
+  const { parseHome } = await import('../src/parse.js');
+  const banner = '<span data-speed-until="9999999999">!!सबसे तेज़ सबसे आगे!!</span><script>(function(){if(window.__smjSpeed)return;window.__smjSpeed=1;})();</script>';
+  const html = `
+    <div id="live-update-grid">
+      <div class="live-card"><span class="live-name">SRIDEVI BAZAR</span><span class="live-number">248-4<br>${banner}</span></div>
+      <div class="live-card"><span class="live-name">KALYAN</span><span class="live-number">Loading...खबर लाइन चालू है</span></div>
+    </div>
+    <div class="result-list">
+      <div class="result-row"><span>SRIDEVI BAZAR</span><br><span>248-47-890 ${banner}</span><br>
+        <span class="result-time">(11:35 AM - 12:35 PM)</span></div>
+    </div>`;
+  const home = parseHome(html);
+  assert.deepEqual(home.liveUpdates.map((l) => l.raw), ['248-4', 'Loading...']);
+  assert.equal(home.markets[0].result.raw, '248-47-890');
+  assert.equal(home.markets[0].result.status, 'closed');
+});

@@ -95,6 +95,16 @@ export class Store {
       const chart = await this.loadChart(m.slug);
       if (!chart) continue;
       const existing = chart.days.find((d) => d.date === day);
+      // A night market's close declared after midnight completes the open-only
+      // row we stored for it yesterday (only our own merged rows, never the source's).
+      const last = lastDayBefore(chart, day);
+      if (last?.merged && isOpenOnly(last.result?.raw) && m.result.raw.length > last.result.raw.length && m.result.raw.startsWith(last.result.raw)) {
+        last.result = m.result;
+        last.special = isSpecial(m.result.jodi);
+        await this.saveChart(chart);
+        changed.push(m.slug);
+        continue;
+      }
       if (isCarried(chart, day, m.result.raw)) {
         // Self-heal: an older build could have saved a carried result as today's.
         // Only touch rows this merge wrote, never rows from the source's chart.
@@ -140,10 +150,16 @@ export function isCarried(chart, day, raw, lookback = 3) {
     if (d.result.raw === raw) return true;
     // an open-only snapshot that later completed: "150-6" vs "150-67-377"
     if (raw.length < d.result.raw.length && d.result.raw.startsWith(raw)) return true;
+    // the other way round: the last day was stored while only its open was out
+    // ("468-8"), and its close came after midnight ("468-83-256")
+    if (seen === 0 && isOpenOnly(d.result.raw) && raw.length > d.result.raw.length && raw.startsWith(d.result.raw)) return true;
     seen++;
   }
   return false;
 }
+
+/** "150-6": open declared, close still to come. */
+export const isOpenOnly = (raw) => /^\d{3}-\d$/.test(raw ?? '');
 
 /** The last stored day strictly before `day`, scanning from the end. */
 export function lastDayBefore(chart, day) {

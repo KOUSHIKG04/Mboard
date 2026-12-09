@@ -441,3 +441,6 @@ table.chart thead th:first-child { z-index: 3; }
   background: linear-gradient(270deg, rgba(240,247,253,1) 45%, rgba(240,247,253,0)); }
 .seg-nav.can-left .seg-arrow-l, .seg-nav.can-right .seg-arrow-r { opacity: 1; pointer-events: auto; }
 .seg-arrow:active svg { transform: scale(.9); }
+/* guard: a result chip never grows wider than its box, whatever the source sends */
+.liveupd a { max-width: 100%; min-width: 0; }
+.liveupd a span { overflow: hidden; text-overflow: ellipsis; max-width: 14ch; }

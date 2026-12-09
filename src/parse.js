@@ -9,6 +9,23 @@ export function ankOf(panna) {
 }
 
 /**
+ * The visible text of a result cell. The source sometimes injects scripts and
+ * temporary promo banners (e.g. "!!सबसे तेज़ सबसे आगे!!" with data-speed-until)
+ * into these cells; drop them, then keep only the result itself.
+ */
+export function resultText($, el) {
+  const node = $(el).clone();
+  node.find('script, style, noscript, [data-speed-until]').remove();
+  const text = node.text().replace(/\s+/g, '');
+  // "368-78-288", "150-6", "150-67" (mid-update)
+  const m = /\d{3}(?:-\d{1,2}(?:-\d{3})?)?/.exec(text);
+  if (m) return m[0];
+  // no number yet: keep a short status word such as "Loading..." or "***-**-***"
+  const word = /^[A-Za-z*.\-]+/.exec(text);
+  return word ? word[0].slice(0, 20) : '';
+}
+
+/**
  * Parse a result string like "368-78-288" (full), "150-6" (open only),
  * or "" / "***-**-***" (not declared yet).
  */
@@ -91,7 +108,7 @@ export function parseHome(html) {
     const spans = row.children('span').not('.result-time');
     const name = $(spans[0]).text().trim();
     if (!name) return;
-    const resultText = $(spans[1]).text().trim();
+    const result = resultText($, spans[1]);
     const timeText = row.find('.result-time').text().trim();
     const [openTime, closeTime] = timeText.replace(/[()]/g, '').split(/\s+-\s+/);
 
@@ -99,7 +116,7 @@ export function parseHome(html) {
       name,
       slug: slugify(name),
       featured: row.hasClass('result-gold'),
-      result: parseResult(resultText),
+      result: parseResult(result),
       openTime: to24h(openTime),
       closeTime: to24h(closeTime),
       jodiChartUrl: abs(row.find('.jodi-side a').attr('href')),
@@ -123,7 +140,7 @@ function parseLiveUpdates($) {
   return $('#live-update-grid .live-card, .live-grid .live-card')
     .map((_, el) => {
       const name = $(el).find('.live-name').text().trim();
-      return name ? { name, slug: slugify(name), raw: $(el).find('.live-number').text().replace(/\s+/g, '') } : null;
+      return name ? { name, slug: slugify(name), raw: resultText($, $(el).find('.live-number')) } : null;
     })
     .get()
     .filter((x, i, a) => x && a.findIndex((y) => y.slug === x.slug) === i);

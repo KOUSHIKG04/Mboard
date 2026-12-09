@@ -15,6 +15,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MatkaClient } from './client.js';
 import { marketDay, isCarried, isSpecial, lastDayBefore } from './store.js';
+import { createKv } from './kv.js';
+import { classify, observe, fromChart } from './history.js';
 import { computeStats } from './stats.js';
 import { DEFAULT_SETTINGS, applyUpdate, presentMarkets } from './settings.js';
 
@@ -25,6 +27,10 @@ const RESULTS_TTL_MS = 15_000; // reuse a results read for this long (per instan
 const CHART_TTL_MS = 30 * 60_000; // reuse a downloaded chart for this long
 const CLIENT_POLL_SECONDS = 30; // how often browsers ask for new results
 const MAX_CHARTS_IN_MEMORY = 20;
+const HISTORY_KEY = 'mb:history:v1'; // Redis hash: market slug -> JSON [{ date, raw }]
+const HISTORY_RELOAD_MS = 60_000; // re-read other instances' writes this often
+const SEEDS_PER_REFRESH = 3; // markets with no history yet whose chart is read per refresh
+const SEED_BUDGET_MS = 8_000;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -66,7 +72,7 @@ export function settingsFromEnv(env = process.env) {
   }
 }
 
-export function createServerlessHandler({ env = process.env, client: injected } = {}) {
+export function createServerlessHandler({ env = process.env, client: injected, kv: injectedKv } = {}) {
   const client =
     injected ??
     new MatkaClient({
@@ -77,6 +83,10 @@ export function createServerlessHandler({ env = process.env, client: injected } 
       ...(env.SOURCE_URL && { baseUrl: env.SOURCE_URL }),
     });
   const settings = settingsFromEnv(env);
+  // Optional Redis (Upstash): remembers each market's recent results so a result
+  // still showing from an earlier day isn't mistaken for today's.
+  const kv = injectedKv !== undefined ? injectedKv : createKv(env);
+  const hist = { map: new Map(), loadedAt: 0, error: null };
   const site = {
     ...settings.site,
     announcement: settings.announcement.enabled ? { text: settings.announcement.text, tone: settings.announcement.tone } : null,
@@ -94,8 +104,13 @@ export function createServerlessHandler({ env = process.env, client: injected } 
     if (!inflight) {
       inflight = client
         .getResults()
-        .then((res) => {
-          latest = { ...res, day: marketDay(new Date(res.fetchedAt)) };
+        .then(async (res) => {
+          const payload = { ...res, day: marketDay(new Date(res.fetchedAt)) };
+          await syncHistory(payload).catch((err) => {
+            hist.error = { message: err.message, at: new Date().toISOString() };
+            console.error(`[history] ${err.message}`);
+          });
+          latest = payload;
           latestAt = Date.now();
           lastError = null;
           annotate(latest);
@@ -113,10 +128,72 @@ export function createServerlessHandler({ env = process.env, client: injected } 
     return inflight;
   }
 
-  /** Same fields the full server adds; history-based ones only for charts this instance has loaded. */
+  // ---------- recent-result history (Redis) ----------
+
+  async function loadHistory() {
+    if (!kv || Date.now() - hist.loadedAt < HISTORY_RELOAD_MS) return;
+    const stored = await kv.hgetall(HISTORY_KEY);
+    for (const [slug, json] of Object.entries(stored)) {
+      try {
+        hist.map.set(slug, JSON.parse(json));
+      } catch {
+        /* skip a corrupt entry; it is rewritten on the next change */
+      }
+    }
+    hist.loadedAt = Date.now();
+    hist.error = null;
+  }
+
+  async function saveHistory(slugs) {
+    if (!kv || !slugs.length) return;
+    await kv.hset(HISTORY_KEY, Object.fromEntries(slugs.map((s) => [s, JSON.stringify(hist.map.get(s))])));
+  }
+
+  /** Fold this read of the home page into each market's history; seed unknown markets from their charts. */
+  async function syncHistory(payload) {
+    if (!kv) return;
+    await loadHistory();
+    const changed = new Set();
+    const unknown = [];
+    const sighting = (m) => ({ day: payload.day, raw: m.result.raw, status: m.result.status, openTime: m.openTime });
+    for (const m of payload.markets) {
+      const r = observe(hist.map.get(m.slug), sighting(m));
+      if (r.list) {
+        hist.map.set(m.slug, r.list);
+        changed.add(m.slug);
+      } else if (r.needsSeed) unknown.push(m);
+    }
+    // A market we know nothing about yet: read its chart once. A few per
+    // refresh, so a fresh database fills up over a few minutes of visits.
+    const t0 = Date.now();
+    for (const m of unknown.slice(0, SEEDS_PER_REFRESH)) {
+      if (Date.now() - t0 > SEED_BUDGET_MS) break;
+      try {
+        let list = fromChart(hist.map.get(m.slug), await fetchChart(m.slug));
+        list = observe(list, sighting(m)).list ?? list;
+        hist.map.set(m.slug, list);
+        changed.add(m.slug);
+      } catch (err) {
+        console.error(`[history] seeding ${m.slug}: ${err.message}`);
+      }
+    }
+    await saveHistory([...changed]);
+  }
+
+  /** Same fields the full server adds, from the stored history when there is one. */
   function annotate(payload) {
     const live = new Set((payload.liveUpdates ?? []).map((l) => l.slug));
     for (const m of payload.markets) {
+      m.sourceLive = live.has(m.slug);
+      const h = kv ? hist.map.get(m.slug) : null;
+      if (h?.length) {
+        const c = classify(h, payload.day, m.result.raw);
+        m.previous = c.previous;
+        m.carried = c.carried;
+        m.hasChart = true; // "we know this market's recent results"
+        m.chartDays = h.length;
+        continue;
+      }
       const chart = charts.get(m.slug)?.chart ?? null;
       const prev = chart ? lastDayBefore(chart, payload.day) : null;
       m.previous = prev?.result ? { date: prev.date, raw: prev.result.raw } : null;
@@ -139,6 +216,7 @@ export function createServerlessHandler({ env = process.env, client: injected } 
       error: lastError,
       pollSeconds: CLIENT_POLL_SECONDS,
       live: 'poll',
+      storage: kv?.kind ?? null,
     };
   }
 
@@ -147,8 +225,24 @@ export function createServerlessHandler({ env = process.env, client: injected } 
     if (!results.markets.some((m) => m.slug === slug) || settings.markets.hidden.includes(slug)) {
       throw Object.assign(new Error(`unknown market "${slug}"`), { status: 404 });
     }
+    const fresh = !charts.has(slug) || Date.now() - charts.get(slug).at >= CHART_TTL_MS;
+    const chart = await fetchChart(slug);
+    if (fresh && kv) {
+      // a downloaded chart is the authority on past days: correct the history with it
+      const before = JSON.stringify(hist.map.get(slug) ?? []);
+      hist.map.set(slug, fromChart(hist.map.get(slug), chart));
+      if (JSON.stringify(hist.map.get(slug)) !== before) {
+        saveHistory([slug]).catch((err) => console.error(`[history] ${slug}: ${err.message}`));
+      }
+    }
+    annotate(results);
+    return withToday(chart, results);
+  }
+
+  /** A market's panel chart: from memory when recent, otherwise downloaded (one download per market at a time). */
+  async function fetchChart(slug) {
     const hit = charts.get(slug);
-    if (hit && Date.now() - hit.at < CHART_TTL_MS) return withToday(hit.chart, results);
+    if (hit && Date.now() - hit.at < CHART_TTL_MS) return hit.chart;
     if (!chartFetches.has(slug)) {
       chartFetches.set(
         slug,
@@ -157,13 +251,12 @@ export function createServerlessHandler({ env = process.env, client: injected } 
           .then((chart) => {
             charts.set(slug, { chart, at: Date.now() });
             while (charts.size > MAX_CHARTS_IN_MEMORY) charts.delete(charts.keys().next().value);
-            annotate(results);
             return chart;
           })
           .finally(() => chartFetches.delete(slug)),
       );
     }
-    return withToday(await chartFetches.get(slug), results);
+    return chartFetches.get(slug);
   }
 
   /** Add today's home-page result to a chart the source hasn't updated yet (in memory only). */
@@ -222,7 +315,10 @@ export function createServerlessHandler({ env = process.env, client: injected } 
       if (p === '/healthz') {
         try {
           await getResults();
-          return send(res, lastError ? 503 : 200, { ok: !lastError, mode: 'serverless', fetchedAt: latest?.fetchedAt ?? null, lastError });
+          const storage = kv
+            ? { kind: kv.kind, marketsKnown: [...hist.map.values()].filter((h) => h?.length).length, loadedAt: hist.loadedAt ? new Date(hist.loadedAt).toISOString() : null, error: hist.error }
+            : null;
+          return send(res, lastError ? 503 : 200, { ok: !lastError, mode: 'serverless', fetchedAt: latest?.fetchedAt ?? null, lastError, storage });
         } catch (err) {
           return send(res, 503, { ok: false, mode: 'serverless', lastError: { message: err.message } });
         }

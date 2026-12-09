@@ -97,7 +97,7 @@ Vercel runs code only while answering a request and has no writable disk, so on 
 | All 51 markets with today's results | ✓ | ✓ |
 | Panel chart, jodi chart, statistics | ✓ stored on disk | ✓ downloaded when a market page is opened, then cached |
 | Live updates | pushed the moment the server sees them (checked every 60 s) | page checks every 30 s (the CDN caches results for 15 s) |
-| Today vs carried-over result | exact, from stored history | from the clock: a few idle or morning markets can show **Live** or **Declared** for an earlier day's result |
+| Today vs carried-over result | exact, from stored history | exact **with Upstash Redis** (below); without it, a few idle or morning markets can show **Live** or **Declared** for an earlier day's result |
 | Admin panel | ✓ | ✗ set the site text with environment variables |
 | Nightly chart repair, `/healthz` | ✓ | `/healthz` only |
 
@@ -114,7 +114,8 @@ To deploy:
    | `CONTACT_EMAIL` / `CONTACT_PHONE` / `CONTACT_NOTE` | shown on the Contact Us page |
    | `ANNOUNCEMENT` / `ANNOUNCEMENT_TONE` | banner text; `info`, `warning` or `success` |
    | `HIDDEN_MARKETS` | `rr-morning,mini-milan` |
-3. Redeploy after changing variables.
+3. Recommended: add storage so status badges are exact. In the Vercel project open **Storage → Create Database → Upstash (Redis)**, pick the free plan and connect it to this project. That sets `KV_REST_API_URL` and `KV_REST_API_TOKEN` (Upstash's own `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` work too). The app keeps the last 8 results per market there; it fills itself over the first few minutes of visits. `/healthz` shows `storage.marketsKnown`.
+4. Redeploy after changing variables.
 
 If the board shows "source unreachable", the source's Cloudflare protection is probably refusing Vercel's servers. That can't be fixed from this side; use a VPS instead.
 
