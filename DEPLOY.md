@@ -16,9 +16,9 @@ So the host has to do three things:
 - a VPS such as Hetzner, DigitalOcean, Lightsail or Oracle Cloud (about $4–6/month is enough)
 - Render, Railway or Fly.io with a persistent volume
 
-**Hosts that don't work:**
+**Vercel works in a lighter serverless mode** (Option D below): all markets, results, charts and stats, with the page checking for new results every 30 seconds, but no admin panel and less accurate statuses.
 
-- Vercel, Netlify, Cloudflare Pages and GitHub Pages. These are static or serverless hosts: nothing runs between requests, so there's no polling, and nowhere to keep `data/`.
+**Hosts that don't work:** Netlify static hosting, Cloudflare Pages and GitHub Pages serve files only, and Matka Board needs code running on the server.
 
 ## Option A: VPS with Docker (recommended)
 
@@ -87,6 +87,38 @@ The app listens on `127.0.0.1:5173`, so only nginx can reach it.
    - `PORT`, if the platform assigns one
 4. Set the health check path to `/healthz`.
 5. Use an **always-on** instance. Free tiers that sleep when idle stop the polling while they sleep.
+
+## Option D: Vercel (serverless mode)
+
+Vercel runs code only while answering a request and has no writable disk, so on Vercel the app switches itself to **serverless mode** (`src/serverless.js`, routed by `vercel.json`):
+
+| | Full server (A–C) | Vercel |
+|---|---|---|
+| All 51 markets with today's results | ✓ | ✓ |
+| Panel chart, jodi chart, statistics | ✓ stored on disk | ✓ downloaded when a market page is opened, then cached |
+| Live updates | pushed the moment the server sees them (checked every 60 s) | page checks every 30 s (the CDN caches results for 15 s) |
+| Today vs carried-over result | exact, from stored history | from the clock: a few idle or morning markets can show **Live** or **Declared** for an earlier day's result |
+| Admin panel | ✓ | ✗ set the site text with environment variables |
+| Nightly chart repair, `/healthz` | ✓ | `/healthz` only |
+
+To deploy:
+
+1. Import the GitHub repo in Vercel. Leave **Framework Preset** on *Other*; `vercel.json` sets everything else (static files from `public/`, the API in `api/handler.js`).
+2. Optional environment variables (Project → Settings → Environment Variables):
+
+   | Variable | Example |
+   |---|---|
+   | `SITE_TITLE` | `Matka Board` |
+   | `SITE_TAGLINE` | `Today's results` |
+   | `SITE_FOOTER` | footer text |
+   | `CONTACT_EMAIL` / `CONTACT_PHONE` / `CONTACT_NOTE` | shown on the Contact Us page |
+   | `ANNOUNCEMENT` / `ANNOUNCEMENT_TONE` | banner text; `info`, `warning` or `success` |
+   | `HIDDEN_MARKETS` | `rr-morning,mini-milan` |
+3. Redeploy after changing variables.
+
+If the board shows "source unreachable", the source's Cloudflare protection is probably refusing Vercel's servers. That can't be fixed from this side; use a VPS instead.
+
+You can try serverless mode locally with `SERVERLESS=1 node server.js`.
 
 ## Environment variables
 

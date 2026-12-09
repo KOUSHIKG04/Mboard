@@ -942,25 +942,60 @@ function connect() {
   const es = new EventSource('/api/events');
   es.onopen = () => setConn(true);
   es.onerror = () => setConn(false);
-  es.addEventListener('results', (e) => {
-    const data = JSON.parse(e.data);
-    state.results = { ...state.results, ...data };
-    applySite(data.site);
-    // a market the admin just hid: leave its page
-    if (currentSlug() && !data.markets.some((m) => m.slug === currentSlug())) location.hash = '#/';
-    for (const c of data.changes ?? []) {
-      state.charts.delete(c.slug);
-      for (const k of [...state.stats.keys()]) if (k.startsWith(`${c.slug}:`)) state.stats.delete(k);
-      if (c.to) toast(`<span>${esc(c.name)}</span><b>${esc(c.to)}</b>`);
+  es.addEventListener('results', (e) => applyLiveUpdate(JSON.parse(e.data)));
+}
+
+/** Apply a new results payload (from the SSE stream or a poll): update, toast, flash. */
+function applyLiveUpdate(data) {
+  state.results = { ...state.results, ...data };
+  applySite(data.site);
+  // a market the admin just hid: leave its page
+  if (currentSlug() && !data.markets.some((m) => m.slug === currentSlug())) location.hash = '#/';
+  for (const c of data.changes ?? []) {
+    state.charts.delete(c.slug);
+    for (const k of [...state.stats.keys()]) if (k.startsWith(`${c.slug}:`)) state.stats.delete(k);
+    if (c.to) toast(`<span>${esc(c.name)}</span><b>${esc(c.to)}</b>`);
+  }
+  const slug = currentSlug();
+  if (slug) {
+    if (data.changes?.some((c) => c.slug === slug)) renderDetail(slug);
+  } else if (isHome()) {
+    renderHome();
+    for (const c of data.changes ?? []) document.querySelector(`.card[data-slug="${c.slug}"]`)?.classList.add('flash');
+  }
+}
+
+/**
+ * Live updates on serverless hosting (Vercel): no stream there, so ask for the
+ * results every pollSeconds and work out what changed. The CDN caches the
+ * answer, so the source is read at most every few seconds however many visitors.
+ */
+function startPolling(seconds = 30) {
+  let busy = false;
+  let lastAt = Date.now(); // the page has just loaded the results
+  const check = async () => {
+    // one check at a time, none while the tab is hidden, and at most one per
+    // 10 s however often the tab is switched back to
+    if (busy || document.hidden || Date.now() - lastAt < 10_000) return;
+    busy = true;
+    lastAt = Date.now();
+    try {
+      const data = await api('/api/results');
+      const before = new Map((state.results?.markets ?? []).map((m) => [m.slug, m.result.raw]));
+      const changes = data.markets
+        .filter((m) => before.has(m.slug) && before.get(m.slug) !== m.result.raw)
+        .map((m) => ({ slug: m.slug, name: m.name, from: before.get(m.slug), to: m.result.raw, status: m.result.status }));
+      setConn(true);
+      applyLiveUpdate({ ...data, changes });
+    } catch {
+      setConn(false);
+    } finally {
+      busy = false;
     }
-    const slug = currentSlug();
-    if (slug) {
-      if (data.changes?.some((c) => c.slug === slug)) renderDetail(slug);
-    } else if (isHome()) {
-      renderHome();
-      for (const c of data.changes ?? []) document.querySelector(`.card[data-slug="${c.slug}"]`)?.classList.add('flash');
-    }
-  });
+  };
+  setInterval(check, Math.max(15, seconds) * 1000);
+  // catch up straight away when the visitor comes back to the tab
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 }
 
 function tick() {
@@ -983,7 +1018,8 @@ async function init() {
   applySite(state.results.site);
   lastSlug = currentSlug();
   route();
-  connect();
+  if (state.results.live === 'poll') startPolling(state.results.pollSeconds);
+  else connect();
   // refresh countdowns / statuses on the home view
   setInterval(() => {
     if (isHome()) renderHome();

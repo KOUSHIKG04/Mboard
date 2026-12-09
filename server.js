@@ -14,6 +14,13 @@ import { Store, marketDay, lastDayBefore, isCarried } from './src/store.js';
 import { computeStats } from './src/stats.js';
 import { SettingsStore, presentMarkets } from './src/settings.js';
 import { AdminAuth, COOKIE, readCookie } from './src/auth.js';
+import { createServerlessHandler } from './src/serverless.js';
+
+// Serverless hosts (Vercel) can't keep a poller running or write to disk, so
+// there the app runs in on-demand mode instead: see src/serverless.js.
+const SERVERLESS = Boolean(process.env.VERCEL) || /^(1|true|yes)$/i.test(process.env.SERVERLESS ?? '');
+const serverlessHandler = SERVERLESS ? createServerlessHandler() : null;
+export default serverlessHandler;
 
 const { values: opts } = parseArgs({
   options: {
@@ -517,6 +524,15 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+if (SERVERLESS) {
+  // Hosts that run this file as a server get the on-demand handler; hosts that
+  // import the default export call it directly.
+  const port = Number(process.env.PORT ?? opts.port);
+  http
+    .createServer(serverlessHandler)
+    .on('error', (err) => console.error(`[serverless] listen: ${err.message}`))
+    .listen(port, process.env.VERCEL ? undefined : opts.host, () => console.log(`Matka Board (serverless mode) on port ${port}`));
+} else {
 await settings.load();
 if (opts.interval) await settings.update({ pollSeconds: Math.max(30, Number(opts.interval)) });
 const generated = await auth.init();
@@ -536,6 +552,7 @@ server.listen(Number(opts.port), opts.host, () => {
     scheduleNightlyMaintenance();
   });
 });
+}
 
 // ---------- process lifecycle ----------
 
@@ -549,10 +566,12 @@ function shutdown(signal) {
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 5000).unref();
 }
+if (!SERVERLESS) {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+}
 process.on('unhandledRejection', (err) => console.error('[server] unhandled rejection:', err));
-process.on('uncaughtException', (err) => {
+if (!SERVERLESS) process.on('uncaughtException', (err) => {
   // let the process manager (Docker / pm2 / systemd) restart us cleanly
   console.error('[server] uncaught exception:', err);
   process.exit(1);

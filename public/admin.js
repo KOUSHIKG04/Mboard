@@ -479,7 +479,20 @@ async function start() {
 }
 
 (async () => {
-  const { authenticated } = await api('/admin/api/me');
-  if (authenticated) await start();
+  let me;
+  try {
+    me = await api('/admin/api/me');
+  } catch (err) {
+    // serverless hosting (Vercel): no storage, so no admin panel
+    $top.innerHTML = '';
+    $root.innerHTML = `
+      <div class="login">
+        <h1>Admin panel unavailable</h1>
+        <p>${esc(err.message)}</p>
+        <p style="margin:0"><a class="btn primary" href="/" style="width:100%;justify-content:center">Back to the board</a></p>
+      </div>`;
+    return;
+  }
+  if (me.authenticated) await start();
   else showLogin();
 })();

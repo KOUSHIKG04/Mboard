@@ -17,7 +17,7 @@ npm run serve
 
 Then open http://localhost:5173. Options: `node server.js --port 8080 --interval 60 --data data`.
 
-**Hosting it online:** see [DEPLOY.md](DEPLOY.md). It covers Docker + Caddy, pm2/systemd + nginx, and Render/Railway; the environment variables; and `/healthz` monitoring. Static hosts such as Vercel and Netlify can't run it.
+**Hosting it online:** see [DEPLOY.md](DEPLOY.md). It covers Docker + Caddy, pm2/systemd + nginx, and Render/Railway; the environment variables; and `/healthz` monitoring. On Vercel it runs in a lighter serverless mode with no admin panel (see "Option D").
 
 - **Live board.**
   - Every market appears as a card showing the open panna, jodi and close panna.
