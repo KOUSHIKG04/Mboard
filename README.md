@@ -39,15 +39,10 @@ Then open http://localhost:5173. Options: `node server.js --port 8080 --interval
 - **Matka Play** (bottom left). Opens a guide to the rules and terms. It does not link to any betting site or app.
 - **Menu** (☰, top left). A slide-in drawer with Home, Privacy Policy (`#/privacy`) and Contact Us (`#/contact`). It closes with Esc, a tap outside, or a link. The contact email, phone and message are set in /admin → Site content.
 - **Filters and search:** All, Starred, Live, Declared and Upcoming, plus a name search. Starred markets are saved in the browser and pinned first.
-- **Market page.** It has three tabs:
+- **Market page.** It has two tabs:
   - **Panel chart:** weekly rows with the full open panna, jodi and close panna for each day. Today is highlighted, red jodis and holidays are marked, there's a year filter, and you can load more weeks.
   - **Jodi chart:** a compact grid of all history.
-  - **Statistics:** for the last 90 days, last year, last 5 years or all time:
-    - how often each open and close ank appeared
-    - a 10×10 jodi heatmap
-    - single/double/triple panna shares
-    - days since each ank last appeared
-    - These are historical counts only, not predictions.
+- **Number frequency** (bottom of the home screen). Pick a game and Open or Close to see how often each digit 0–9 came up as that ank over the last year, as a percentage bar chart. The choice is remembered in the browser, and the chart updates when that market gets a new result. These are historical counts only, not predictions.
 - Charts load from `data/charts/` (run `node bin/matka.js sync` first for instant pages). A market without a stored chart is fetched the first time you open it. Charts older than 24 h are refreshed in the background.
 
 ### Admin panel

@@ -9,7 +9,8 @@ const state = {
   favs: new Set(JSON.parse(localStorage.getItem('mb.favs') || '[]')),
   charts: new Map(), // slug -> chart
   stats: new Map(), // `${slug}:${days}` -> stats
-  detail: { tab: 'chart', weeks: 26, jodiWeeks: 104, statsDays: '365', year: '' },
+  detail: { tab: 'chart', weeks: 26, jodiWeeks: 104, year: '' },
+  digits: { slug: localStorage.getItem('mb.digits.slug') || '', side: localStorage.getItem('mb.digits.side') || 'open' },
 };
 
 // ---------- utils ----------
@@ -199,6 +200,7 @@ function renderHome() {
           <label class="search">${icons.search}<input id="q" type="search" placeholder="Search markets…" autocomplete="off"></label>
         </div>
         <div class="grid" id="grid"></div>
+        <section class="digits" id="digits" aria-labelledby="digits-h"></section>
       </section>`;
     setupSegNav();
     const q = document.getElementById('q');
@@ -273,6 +275,7 @@ function renderHome() {
   document.getElementById('grid').innerHTML = shown.length
     ? shown.map(({ m, s, next }) => (upcomingView ? upcomingCardHtml(m, s, next) : cardHtml(m, s))).join('')
     : `<div class="empty-state">${state.filter === 'favs' ? 'Star a market to pin it here.' : 'No markets match.'}</div>`;
+  renderDigits();
 }
 
 /** Card for the Upcoming view: the market's next session, not today's result. */
@@ -347,15 +350,14 @@ async function renderDetail(slug) {
       ${resultHtml(s.today)}
     </section>
     <nav class="tabs" id="tabs">
-      ${[['chart', 'Panel chart'], ['jodi', 'Jodi chart'], ['stats', 'Statistics']]
+      ${[['chart', 'Panel chart'], ['jodi', 'Jodi chart']]
         .map(([k, l]) => `<button data-tab="${k}" class="${state.detail.tab === k ? 'on' : ''}">${l}</button>`)
         .join('')}
     </nav>
     <div id="tab-body"><div class="loading"><div class="spinner"></div>Loading history…</div></div>`;
 
   try {
-    if (state.detail.tab === 'stats') await renderStats(slug);
-    else await renderChart(slug, state.detail.tab);
+    await renderChart(slug, state.detail.tab);
   } catch (err) {
     const body = document.getElementById('tab-body');
     if (body) body.innerHTML = `<div class="error-box">Couldn't load history: ${esc(err.message)}</div>`;
@@ -570,67 +572,84 @@ function chartCell(d, today) {
   return `<div class="${cls}" title="${esc(title)}">${p(r.openPanna)}<span class="j">${j}</span>${p(r.closePanna)}</div>`;
 }
 
-async function renderStats(slug) {
-  const days = state.detail.statsDays;
-  const key = `${slug}:${days}`;
-  if (!state.stats.has(key)) state.stats.set(key, await api(`/api/markets/${slug}/stats?days=${days}`));
-  const st = state.stats.get(key);
-  const body = document.getElementById('tab-body');
-  if (!body || location.hash !== `#/m/${slug}`) return;
+// ---------- home: digit frequency ----------
 
-  const bars = (arr, cls = '') => {
-    const max = Math.max(1, ...arr);
-    return `<div class="bars ${cls}">${arr
-      .map((v, i) => `<div class="col"><span class="v">${v}</span><div class="fill" style="height:${(v / max) * 100}%"></div><span class="k">${i}</span></div>`)
-      .join('')}</div>`;
-  };
-  const flat = st.jodi.flat();
-  const maxJ = Math.max(1, ...flat);
-  const heat = `<div class="heat"><div class="lbl"></div>${[...Array(10).keys()].map((i) => `<div class="lbl">${i}</div>`).join('')}${st.jodi
-    .map(
-      (row, a) =>
-        `<div class="lbl">${a}</div>` +
-        row
-          .map((v, b) => {
-            const t = v / maxJ;
-            return `<div class="c" style="background:rgba(47,134,200,${(0.06 + t * 0.94).toFixed(3)});color:${t > 0.5 ? '#fff' : ''}" title="Jodi ${a}${b}: ${v} times">${v || ''}</div>`;
-          })
-          .join(''),
-    )
-    .join('')}</div>`;
-  const pt = st.pannaTypes;
-  const ptTotal = Math.max(1, pt.single + pt.double + pt.triple);
-  const hb = (label, v) => `<div class="hbar"><span>${label}</span><div class="t"><i style="width:${(v / ptTotal) * 100}%"></i></div><span class="n">${((v / ptTotal) * 100).toFixed(1)}%</span></div>`;
-  const daysSince = (d) => (d ? Math.round((Date.parse(st.to) - Date.parse(d)) / 86400e3) : null);
+const DIGIT_ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+const DIGITS_DAYS = '365';
 
-  body.innerHTML = `
-    <div class="panel-tools">
-      <span>${fmtDate(st.from, { day: 'numeric', month: 'short', year: 'numeric' })} – ${fmtDate(st.to, { day: 'numeric', month: 'short', year: 'numeric' })}
-        · historical frequencies only, not predictions</span>
-      <label>Range <select id="range">
-        ${[['90', 'Last 90 days'], ['365', 'Last year'], ['1825', 'Last 5 years'], ['all', 'All time']]
-          .map(([v, l]) => `<option value="${v}" ${v === days ? 'selected' : ''}>${l}</option>`)
-          .join('')}
-      </select></label>
-    </div>
-    <div class="kpis">
-      <div class="stat gold"><b>${st.declared.toLocaleString('en-IN')}</b><span>Full results</span></div>
-      <div class="stat"><b>${st.holidays}</b><span>Holidays</span></div>
-      <div class="stat"><b>${st.declared ? ((st.special / st.declared) * 100).toFixed(1) : 0}%</b><span>Red jodis</span></div>
-      <div class="stat"><b>${st.invalid}</b><span>Source errors</span></div>
-    </div>
-    <div class="stats-grid">
-      <div class="box"><h3>Open ank</h3><p class="hint">How often each digit was the open ank.</p>${bars(st.openAnk)}</div>
-      <div class="box"><h3>Close ank</h3><p class="hint">How often each digit was the close ank.</p>${bars(st.closeAnk, 'blue')}</div>
-      <div class="box"><h3>Jodi heatmap</h3><p class="hint">Rows: open ank · columns: close ank.</p>${heat}
-        <div class="legend"><span>Rare</span><span class="ramp"></span><span>Frequent (${maxJ})</span></div></div>
-      <div class="box">
-        <h3>Panna types</h3><p class="hint">Single: three different digits · double: one pair · triple: all same.</p>
-        ${hb('Single', pt.single)}${hb('Double', pt.double)}${hb('Triple', pt.triple)}
-        <h3 style="margin-top:22px">Days since each ank last appeared</h3><p class="hint">Open or close, counted to ${fmtDate(st.to)}.</p>
-        <div class="seen">${st.lastSeenAnk.map((d, i) => `<div><b>${i}</b><span>${d == null ? 'never' : daysSince(d) === 0 ? 'today' : `${daysSince(d)}d`}</span></div>`).join('')}</div>
+/** Which market the digit chart shows: the visitor's last pick, else Kalyan, else the first market. */
+function digitsSlug() {
+  const ms = state.results?.markets ?? [];
+  const has = (slug) => ms.some((m) => m.slug === slug);
+  if (has(state.digits.slug)) return state.digits.slug;
+  return has('kalyan') ? 'kalyan' : ms[0]?.slug;
+}
+
+/** Bottom of the home screen: how often each digit came up as the open or close ank. */
+async function renderDigits() {
+  const box = document.getElementById('digits');
+  const R = state.results;
+  if (!box || !R?.markets.length) return;
+  const slug = digitsSlug();
+  const side = state.digits.side === 'close' ? 'close' : 'open';
+  const markets = [...R.markets].sort((x, y) => x.name.localeCompare(y.name));
+
+  if (!box.querySelector('#digits-game')) {
+    box.innerHTML = `
+      <h2 id="digits-h">Number frequency</h2>
+      <p class="digits-note">How often each digit came up in the last year. Past results only, not predictions.</p>
+      <div class="digits-pick">
+        <label><span>Select game</span><select id="digits-game"></select></label>
+        <label><span>Open / Close</span><select id="digits-side">
+          <option value="open">Open</option><option value="close">Close</option></select></label>
       </div>
-    </div>`;
+      <div class="digits-chart" id="digits-chart"></div>`;
+  }
+  const sel = box.querySelector('#digits-game');
+  const opts = markets.map((m) => `<option value="${m.slug}">${esc(m.name)}</option>`).join('');
+  if (sel.dataset.opts !== opts) {
+    sel.innerHTML = opts;
+    sel.dataset.opts = opts;
+  }
+  sel.value = slug;
+  box.querySelector('#digits-side').value = side;
+
+  const chart = box.querySelector('#digits-chart');
+  const key = `${slug}:${DIGITS_DAYS}`;
+  let st = state.stats.get(key);
+  if (!st) {
+    if (!chart.innerHTML.trim()) chart.innerHTML = '<div class="loading"><div class="spinner"></div>Loading…</div>';
+    chart.classList.add('busy');
+    try {
+      st = await api(`/api/markets/${slug}/stats?days=${DIGITS_DAYS}`);
+      state.stats.set(key, st);
+    } catch (err) {
+      if (digitsSlug() === slug) chart.innerHTML = `<div class="error-box">Couldn't load ${esc(slug)}: ${esc(err.message)}</div>`;
+      return;
+    } finally {
+      chart.classList.remove('busy');
+    }
+    // the visitor may have picked something else while this loaded
+    if (digitsSlug() !== slug || (state.digits.side === 'close' ? 'close' : 'open') !== side || !document.getElementById('digits-chart')) return renderDigits();
+  }
+
+  if (chart._st === st && chart._side === side) return; // already showing this
+  chart._st = st;
+  chart._side = side;
+  const counts = side === 'close' ? st.closeAnk : st.openAnk;
+  const total = counts.reduce((n, v) => n + v, 0);
+  if (!total) {
+    chart.innerHTML = '<div class="digits-empty">No results recorded for this market in the last year.</div>';
+    return;
+  }
+  const pct = counts.map((v) => (v / total) * 100);
+  const max = Math.max(...pct);
+  chart.innerHTML = DIGIT_ORDER.map((d) => {
+    const p = pct[d];
+    return `<div class="dcol d${d}" title="${d}: ${counts[d]} of ${total} results (${p.toFixed(1)}%)">
+      <div class="dtrack"><span class="dpct">${Math.round(p)}%</span><div class="dfill" style="height:${(p / max) * 82}%"></div></div>
+      <span class="dk">${d}</span></div>`;
+  }).join('') + `<p class="digits-foot">${total.toLocaleString('en-IN')} ${side} results · ${fmtDate(st.from, { day: 'numeric', month: 'short', year: 'numeric' })} – ${fmtDate(st.to, { day: 'numeric', month: 'short', year: 'numeric' })}</p>`;
 }
 
 // ---------- events ----------
@@ -671,9 +690,11 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'year') {
     state.detail.year = e.target.value;
     renderChart(currentSlug(), state.detail.tab);
-  } else if (e.target.id === 'range') {
-    state.detail.statsDays = e.target.value;
-    renderStats(currentSlug());
+  } else if (e.target.id === 'digits-game' || e.target.id === 'digits-side') {
+    const k = e.target.id === 'digits-game' ? 'slug' : 'side';
+    state.digits[k] = e.target.value;
+    localStorage.setItem(`mb.digits.${k}`, e.target.value);
+    renderDigits();
   }
 });
 

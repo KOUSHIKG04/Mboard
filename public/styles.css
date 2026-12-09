@@ -221,32 +221,9 @@ table.chart tbody tr:hover td { background: rgba(124,196,242,.08); }
 .more:hover { border-color: var(--live); color: var(--green); }
 
 /* ---------- stats ---------- */
-.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 .box { padding: 16px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--glass); box-shadow: var(--shadow); }
 .box h3 { margin: 0 0 4px; font-size: 14px; font-weight: 800; }
 .box p.hint { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
-.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
-.bars { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; align-items: end; height: 150px; }
-.bars .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
-.bars .fill { width: 100%; border-radius: 7px 7px 3px 3px; background: linear-gradient(180deg, var(--live), rgba(22,196,127,.3)); min-height: 2px; }
-.bars.blue .fill { background: linear-gradient(180deg, var(--ice-2), rgba(124,196,242,.35)); }
-.bars .v { font-size: 11px; color: var(--muted); font-family: var(--mono); }
-.bars .k { font-family: var(--mono); font-weight: 800; font-size: 13px; }
-.heat { display: grid; grid-template-columns: 22px repeat(10, 1fr); gap: 3px; font-family: var(--mono); font-size: 11px; }
-.heat div { aspect-ratio: 1; display: grid; place-items: center; border-radius: 5px; }
-.heat .lbl { color: var(--muted); font-weight: 800; aspect-ratio: auto; }
-.heat .c { color: var(--text); cursor: default; }
-.heat .c:hover { outline: 2px solid var(--live); }
-.legend { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); margin-top: 10px; }
-.legend .ramp { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgba(47,134,200,.06), rgba(47,134,200,1)); }
-.hbar { display: grid; grid-template-columns: 70px 1fr 54px; gap: 10px; align-items: center; margin: 8px 0; font-size: 13px; }
-.hbar .t { height: 10px; border-radius: 5px; background: rgba(124,196,242,.2); overflow: hidden; }
-.hbar .t i { display: block; height: 100%; background: linear-gradient(90deg, var(--ice), var(--live)); border-radius: 5px; }
-.hbar .n { text-align: right; font-family: var(--mono); color: var(--muted); }
-.seen { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.seen div { padding: 8px; border: 1px solid var(--border); border-radius: 12px; text-align: center; background: rgba(255,255,255,.5); }
-.seen b { font-family: var(--mono); font-size: 18px; display: block; }
-.seen span { font-size: 11px; color: var(--muted); }
 
 /* ---------- toasts ---------- */
 .toasts { position: fixed; right: 18px; bottom: 86px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
@@ -259,8 +236,6 @@ table.chart tbody tr:hover td { background: rgba(124,196,242,.08); }
 
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; }
-  .stats-grid { grid-template-columns: 1fr; }
-  .kpis { grid-template-columns: repeat(2, 1fr); }
   .detail-head { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
@@ -444,3 +419,34 @@ table.chart thead th:first-child { z-index: 3; }
 /* guard: a result chip never grows wider than its box, whatever the source sends */
 .liveupd a { max-width: 100%; min-width: 0; }
 .liveupd a span { overflow: hidden; text-overflow: ellipsis; max-width: 14ch; }
+
+/* ---------- home: number frequency (digit chart) ---------- */
+.digits { margin: 34px 0 10px; padding: 18px 18px 14px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--glass); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
+.digits h2 { margin: 0; font-size: 18px; font-weight: 800; text-align: center; }
+.digits-note { margin: 4px 0 14px; text-align: center; font-size: 12.5px; color: var(--muted); }
+.digits-pick { display: grid; gap: 8px; max-width: 880px; margin: 0 auto 6px; }
+.digits-pick label { display: grid; grid-template-columns: 130px 1fr; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.75); }
+.digits-pick span { padding: 9px 12px; font-size: 13.5px; background: rgba(238,245,251,.9); border-right: 1px solid var(--edge); }
+.digits-pick select { border: 0; padding: 9px 12px; font: inherit; font-size: 14px; background: transparent; color: var(--text); cursor: pointer; min-width: 0; }
+.digits-pick select:focus-visible { outline: 2px solid var(--ice-2); outline-offset: -2px; }
+.digits-chart { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2.2%; max-width: 880px; margin: 0 auto; transition: opacity .2s; }
+.digits-chart.busy { opacity: .45; }
+.digits-chart > .loading, .digits-chart > .error-box, .digits-empty, .digits-foot { grid-column: 1 / -1; }
+.dcol { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+.dtrack { position: relative; height: 240px; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; background: rgba(255,255,255,.55); border: 1px solid rgba(10,18,32,.06); }
+.dfill { min-height: 3px; transition: height .4s ease; }
+.dpct { text-align: center; font-size: 12.5px; color: #333; margin-bottom: 2px; }
+.dk { text-align: center; font-size: 13px; margin-top: 4px; color: #333; }
+.d1 .dfill { background: #ff0000; } .d2 .dfill { background: #008000; } .d3 .dfill { background: #0000ff; }
+.d4 .dfill { background: #ffa500; } .d5 .dfill { background: #a52a2a; } .d6 .dfill { background: #ffc0cb; }
+.d7 .dfill { background: #ee82ee; } .d8 .dfill { background: #4b0082; } .d9 .dfill { background: #800080; }
+.d0 .dfill { background: #87ceeb; }
+.digits-empty { padding: 30px 0; text-align: center; color: var(--muted); font-size: 13px; }
+.digits-foot { margin: 10px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+@media (max-width: 640px) {
+  .digits { padding: 14px 10px 12px; }
+  .digits-pick label { grid-template-columns: 104px 1fr; }
+  .digits-pick span { font-size: 12.5px; padding: 9px 8px; }
+  .dtrack { height: 180px; }
+  .dpct { font-size: 10.5px; }
+}
