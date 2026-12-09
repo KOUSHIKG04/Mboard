@@ -191,11 +191,16 @@ function renderHome() {
         <div class="hero" id="hero"></div>
         <div id="liveupd"></div>
         <div class="toolbar">
-          <div class="seg" id="filters"></div>
+          <div class="seg-nav" id="seg-nav">
+            <button class="seg-arrow seg-arrow-l" type="button" data-seg="-1" aria-label="Show earlier filters" tabindex="-1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div class="seg" id="filters" role="group" aria-label="Filter markets"></div>
+            <button class="seg-arrow seg-arrow-r" type="button" data-seg="1" aria-label="Show more filters" tabindex="-1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+          </div>
           <label class="search">${icons.search}<input id="q" type="search" placeholder="Search markets…" autocomplete="off"></label>
         </div>
         <div class="grid" id="grid"></div>
       </section>`;
+    setupSegNav();
     const q = document.getElementById('q');
     q.value = state.query;
     q.addEventListener('input', () => {
@@ -243,6 +248,7 @@ function renderHome() {
   document.getElementById('filters').innerHTML = FILTERS.map(
     ([k, label]) => `<button data-f="${k}" class="${state.filter === k ? 'on' : ''}">${label}<span class="c">${counts[k]}</span></button>`,
   ).join('');
+  updateSegNav();
 
   const q = state.query.trim().toLowerCase();
   const shown = enriched.filter(({ m, s, next }) => {
@@ -435,6 +441,40 @@ async function renderChart(slug, kind) {
   setupHScroll(body.querySelector('.table-wrap'), keep);
 }
 
+// ---------- filter bar: arrows + edge fades when the tabs overflow (phones) ----------
+
+function updateSegNav() {
+  const nav = document.getElementById('seg-nav');
+  const seg = document.getElementById('filters');
+  if (!nav || !seg) return;
+  const max = seg.scrollWidth - seg.clientWidth;
+  nav.classList.toggle('can-left', seg.scrollLeft > 2);
+  nav.classList.toggle('can-right', seg.scrollLeft < max - 2);
+}
+
+function revealActiveFilter(smooth = true) {
+  const seg = document.getElementById('filters');
+  const on = seg?.querySelector('button.on');
+  if (!on || seg.scrollWidth <= seg.clientWidth) return;
+  // centre the selected tab without moving the page vertically
+  const left = on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2;
+  seg.scrollTo({ left: Math.max(0, left), behavior: smooth ? 'smooth' : 'auto' });
+}
+
+function setupSegNav() {
+  const nav = document.getElementById('seg-nav');
+  const seg = document.getElementById('filters');
+  seg.addEventListener('scroll', updateSegNav, { passive: true });
+  new ResizeObserver(updateSegNav).observe(seg);
+  nav.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-seg]');
+    if (!b) return;
+    e.stopPropagation();
+    seg.scrollBy({ left: Number(b.dataset.seg) * seg.clientWidth * 0.6, behavior: 'smooth' });
+  });
+  requestAnimationFrame(() => { revealActiveFilter(false); updateSegNav(); });
+}
+
 // ---------- sideways scrolling for the wide charts ----------
 // Phones show the native scrollbar as a non-draggable indicator only, so the
 // charts get their own slider with step buttons, plus drag-to-pan for mice.
@@ -611,6 +651,7 @@ document.addEventListener('click', (e) => {
     state.filter = f.dataset.f;
     localStorage.setItem('mb.filter', state.filter);
     renderHome();
+    revealActiveFilter();
     return;
   }
   const tab = e.target.closest('[data-tab]');

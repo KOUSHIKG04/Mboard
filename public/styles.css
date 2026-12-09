@@ -425,3 +425,19 @@ table.chart thead th:first-child { z-index: 3; }
 /* keep the slider in reach while scrolling down a long chart (sits above the corner buttons) */
 .hscroll { position: sticky; bottom: 84px; z-index: 30; background: rgba(246, 251, 255, .82); }
 @media (max-width: 520px) { .hscroll { bottom: 70px; } }
+
+/* ---------- filter bar: scroll arrows + fades when the tabs overflow ---------- */
+.seg-nav { position: relative; max-width: 100%; min-width: 0; display: flex; }
+.seg-nav .seg { min-width: 0; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+.seg-nav .seg::-webkit-scrollbar { display: none; }
+.seg-arrow {
+  position: absolute; top: 1px; bottom: 1px; z-index: 2; width: 44px; border: 0; padding: 0; cursor: pointer;
+  display: flex; align-items: center; color: #fff; opacity: 0; pointer-events: none; transition: opacity .18s;
+}
+.seg-arrow svg { width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: var(--text); box-shadow: 0 4px 10px -3px rgba(10,18,32,.55); }
+.seg-arrow-l { left: 1px; justify-content: flex-start; padding-left: 4px; border-radius: 13px 0 0 13px;
+  background: linear-gradient(90deg, rgba(240,247,253,1) 45%, rgba(240,247,253,0)); }
+.seg-arrow-r { right: 1px; justify-content: flex-end; padding-right: 4px; border-radius: 0 13px 13px 0;
+  background: linear-gradient(270deg, rgba(240,247,253,1) 45%, rgba(240,247,253,0)); }
+.seg-nav.can-left .seg-arrow-l, .seg-nav.can-right .seg-arrow-r { opacity: 1; pointer-events: auto; }
+.seg-arrow:active svg { transform: scale(.9); }
