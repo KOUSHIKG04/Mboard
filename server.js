@@ -12,6 +12,7 @@ import { parseArgs } from 'node:util';
 import { MatkaClient } from './src/client.js';
 import { Store, marketDay, lastDayBefore, isCarried } from './src/store.js';
 import { computeStats } from './src/stats.js';
+import { publicSchedule } from './src/markets.js';
 import { SettingsStore, presentMarkets } from './src/settings.js';
 import { AdminAuth, COOKIE, readCookie } from './src/auth.js';
 import { createServerlessHandler } from './src/serverless.js';
@@ -142,6 +143,7 @@ function publicResults() {
     site: settings.publicSite(),
     error: lastError,
     pollSeconds: settings.value.pollSeconds,
+    schedule: publicSchedule(),
   };
 }
 

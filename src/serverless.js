@@ -18,6 +18,7 @@ import { marketDay, isCarried, isSpecial, lastDayBefore } from './store.js';
 import { createKv } from './kv.js';
 import { classify, observe, fromChart } from './history.js';
 import { computeStats } from './stats.js';
+import { publicSchedule } from './markets.js';
 import { DEFAULT_SETTINGS, applyUpdate, presentMarkets } from './settings.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -216,6 +217,7 @@ export function createServerlessHandler({ env = process.env, client: injected, k
       error: lastError,
       pollSeconds: CLIENT_POLL_SECONDS,
       live: 'poll',
+      schedule: publicSchedule(),
       storage: kv?.kind ?? null,
     };
   }

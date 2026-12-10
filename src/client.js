@@ -1,4 +1,5 @@
 import { BASE_URL, parseHome, parsePanelChart, parseJodiChart, slugify } from './parse.js';
+import { applySchedule } from './markets.js';
 
 const DEFAULT_UA = 'matka-client/0.1 (+results reader)';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -60,7 +61,7 @@ export class MatkaClient {
 
   /** Today's results for every market listed on the home page. */
   async getResults() {
-    const home = parseHome(await this.fetchHtml('/'));
+    const home = applySchedule(parseHome(await this.fetchHtml('/')));
     this._marketCache = home.markets;
     return { fetchedAt: new Date().toISOString(), ...home };
   }

@@ -162,7 +162,7 @@ function renderHome() {
     if (next) counts.upcoming++;
   }
 
-  // Up next: closes of live markets and the next opens (today, then tomorrow)
+  // the next markets to close or open, for the "nothing live" message
   const upNext = enriched
     .flatMap(({ m, s, next }) => {
       if (s.kind === 'live') {
@@ -209,19 +209,19 @@ function renderHome() {
         <div class="stat"><b>${counts.all}</b><span>Markets</span></div>
       </div>
     </div>
-    <div class="upnext">
-      <h3>Up next</h3>
-      ${
-        upNext.length
-          ? upNext
-              .map(
-                (u) => `<a class="upnext-item" href="#/m/${u.m.slug}">
-                  <div><div class="n">${esc(u.m.name)}</div><div class="t">${u.label}</div></div>
-                  <div class="cd">${fmtDur(u.mins)}</div></a>`,
-              )
-              .join('')
-          : '<div class="upnext-item"><div class="t">Nothing scheduled.</div></div>'
-      }
+    <div class="timings">
+      <table>
+        <thead><tr><th>Market</th><th>Open</th><th>Close</th></tr></thead>
+        <tbody>${(R.schedule ?? [])
+          .map((t) => {
+            const cells = `<td>${esc(t.name)}</td><td>${fmt12(t.openTime)}</td><td>${fmt12(t.closeTime)}</td>`;
+            const cls = [t.featured && 'hl', !t.slug && 'nosrc'].filter(Boolean).join(' ');
+            return t.slug && R.markets.some((m) => m.slug === t.slug)
+              ? `<tr class="${cls}" data-href="#/m/${t.slug}/panel" tabindex="0">${cells}</tr>`
+              : `<tr class="${cls}" title="No live results for this market">${cells}</tr>`;
+          })
+          .join('')}</tbody>
+      </table>
     </div>`;
 
   // Mirror of the source's own "LIVE UPDATE" box
@@ -562,7 +562,18 @@ async function renderDigits() {
 
 // ---------- events ----------
 
+// timings table: a market with results opens its panel chart
+document.addEventListener('keydown', (e) => {
+  const tr = e.key === 'Enter' && e.target.closest?.('tr[data-href]');
+  if (tr) location.hash = tr.dataset.href;
+});
+
 document.addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-href]');
+  if (tr) {
+    location.hash = tr.dataset.href;
+    return;
+  }
   const star = e.target.closest('[data-star]');
   if (star) {
     e.preventDefault();
