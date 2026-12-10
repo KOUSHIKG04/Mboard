@@ -718,7 +718,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 function markActiveLink() {
-  const current = location.hash === '#/privacy' ? 'privacy' : location.hash === '#/contact' ? 'contact' : isHome() ? 'home' : '';
+  const current = location.hash === '#/privacy' ? 'privacy' : location.hash === '#/contact' ? 'contact' : location.hash === '#/how-to-play' ? 'guide' : isHome() ? 'home' : '';
   for (const a of drawer.querySelectorAll('.drawer-link')) {
     const on = a.dataset.route === current;
     a.classList.toggle('active', on);

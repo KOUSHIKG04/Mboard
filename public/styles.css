@@ -252,8 +252,8 @@ table.chart tbody tr:hover td { background: rgba(124,196,242,.08); }
 .fab-refresh:hover .lbl small, .fab-refresh:focus-visible .lbl small { max-height: 16px; opacity: 1; }
 .fab-refresh svg { flex: none; }
 .fab-refresh.busy svg { animation: spin .8s linear infinite; }
-.fab-play { background: rgba(10,18,32,.88); color: #fff; border-color: rgba(255,255,255,.18); box-shadow: 0 14px 32px -10px rgba(10,18,32,.55); }
-.fab-play svg { color: var(--live); }
+.fab-play { left: 20px; background: rgba(10,18,32,.88); color: #fff; border-color: rgba(255,255,255,.18); box-shadow: 0 14px 32px -10px rgba(10,18,32,.55); }
+.fab-play svg { color: #25d366; flex: none; }
 .fab-play:hover { background: rgba(10,18,32,.96); }
 
 /* ---------- how-to-play guide ---------- */
@@ -273,7 +273,7 @@ table.chart tbody tr:hover td { background: rgba(124,196,242,.08); }
 @media (max-width: 520px) {
   .fab { bottom: 14px; height: 46px; }
   .fab-refresh { right: 14px; padding: 0 14px 0 12px; }
-  .fab-play { padding: 0 14px; }
+  .fab-play { left: 14px; padding: 0 14px; }
 }
 
 /* ---------- hamburger menu + slide drawer ---------- */
@@ -451,15 +451,3 @@ table.chart thead th:first-child { z-index: 3; }
 }
 @media (prefers-reduced-motion: reduce) { .live-h i { animation: none; } }
 .empty-state a { color: var(--green); font-weight: 700; }
-
-/* ---------- bottom-left: Matka Play + WhatsApp ---------- */
-.fab-left { position: fixed; left: 20px; bottom: 20px; z-index: 40; display: flex; gap: 10px; align-items: center; }
-.fab-left .fab { position: static; }
-.fab-wa { width: 52px; padding: 0; justify-content: center; color: #fff; background: linear-gradient(180deg, #2fe07f, #1ebe5d); border-color: rgba(255,255,255,.4);
-  box-shadow: 0 14px 30px -10px rgba(30,190,93,.65), inset 0 1px 0 rgba(255,255,255,.35); border-radius: 50%; }
-.fab-wa:hover { background: linear-gradient(180deg, #3be98b, #19a851); }
-.fab-wa svg { flex: none; }
-@media (max-width: 520px) {
-  .fab-left { left: 14px; bottom: 14px; gap: 8px; }
-  .fab-wa { width: 46px; }
-}
