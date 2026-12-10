@@ -197,18 +197,7 @@ function renderHome() {
   }
 
   document.getElementById('hero').innerHTML = `
-    <div>
-      <h1>${esc(R.site?.tagline || "Today's results")}</h1>
-      <p class="sub">${fmtDate(R.day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} ·
-        updated <span data-ago="${esc(R.fetchedAt)}">${ago(R.fetchedAt)}</span>
-        ${R.error ? `· <span style="color:var(--red)">source unreachable, showing last data</span>` : ''}</p>
-      <div class="stat-row">
-        <div class="stat gold"><b>${counts.declared}</b><span>Declared</span></div>
-        <div class="stat live"><b>${counts.live}</b><span>Live now</span></div>
-        <div class="stat blue"><b>${counts.upcoming}</b><span>Upcoming</span></div>
-        <div class="stat"><b>${counts.all}</b><span>Markets</span></div>
-      </div>
-    </div>
+    <h1>${esc(R.site?.tagline || 'Welcome')}</h1>
     <div class="timings">
       <table>
         <thead><tr><th>Market</th><th>Open</th><th>Close</th></tr></thead>

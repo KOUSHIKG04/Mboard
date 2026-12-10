@@ -6,7 +6,7 @@ import path from 'node:path';
 export const DEFAULT_SETTINGS = Object.freeze({
   site: {
     title: 'Matka Board',
-    tagline: "Today's results",
+    tagline: 'Welcome',
     footer:
       'Unofficial results mirror for information only. No betting, no tips, no predictions. ' +
       "Results are read from public pages and may contain the source's errors.",
