@@ -198,6 +198,16 @@ function renderHome() {
 
   document.getElementById('hero').innerHTML = `
     <h1>${esc(R.site?.tagline || 'Welcome')}</h1>
+    <div class="timings rates">
+      <table>
+        <thead><tr><th colspan="2">Rate Figure</th></tr></thead>
+        <tbody>
+          <tr><td>Open / Close</td><td>10/- RS = 900/- RS</td></tr>
+          <tr><td>Pana</td><td>10/- RS = 900/- RS</td></tr>
+          <tr><td>Jackpot</td><td>10/- RS = 81000/- RS</td></tr>
+        </tbody>
+      </table>
+    </div>
     <div class="timings">
       <table>
         <thead><tr><th>Market</th><th>Open</th><th>Close</th></tr></thead>
