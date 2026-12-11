@@ -462,3 +462,16 @@ table.chart thead th:first-child { z-index: 3; }
 /* ---------- home: rate figure table ---------- */
 .rates th { color: var(--live); }
 .rates td:first-child { color: var(--red); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+
+/* ---------- phones: home sections run edge to edge, no side gutters or side borders ---------- */
+@media (max-width: 640px) {
+  main#app:has(#home) { padding-left: 0; padding-right: 0; }
+  #home .hero h1 { padding: 0 14px; }
+  #home .timings, #home .liveupd, #home .rlist, #home .live-h, #home .digits {
+    border-radius: 0; border-left: 0; border-right: 0;
+  }
+  #home .timings, #home .rlist { box-shadow: 0 6px 18px -12px rgba(10,18,32,.35); }
+  #home .search { padding: 0 8px; }
+  #home .digits { margin-left: 0; margin-right: 0; }
+  #home .empty-state { padding-left: 14px; padding-right: 14px; }
+}
